@@ -1,66 +1,39 @@
 import { NextResponse } from 'next/server';
-import { sipClient, roomService } from '@/lib/server-utils';
+import { agentDispatchClient, AGENT_NAME } from '@/lib/server-utils';
 
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { phoneNumber, prompt, modelProvider, voice } = body;
+        const { phoneNumber, prompt, leadName } = body;
 
         if (!phoneNumber) {
             return NextResponse.json({ error: "Phone number is required" }, { status: 400 });
         }
 
-        const trunkId = process.env.VOBIZ_SIP_TRUNK_ID;
-        if (!trunkId) {
-            console.error("VOBIZ_SIP_TRUNK_ID is missing in env");
-            return NextResponse.json({ error: "SIP Trunk not configured" }, { status: 500 });
-        }
-
-        // Generate a unique room name for this call
+        // Unique room per call.
         const roomName = `call-${phoneNumber.replace(/\+/g, '')}-${Math.floor(Math.random() * 10000)}`;
-        const particpantIdentity = `sip_${phoneNumber}`;
 
-        console.log(`Dispatching call to ${phoneNumber} in room ${roomName} via trunk ${trunkId}`);
-
-        // Create the SIP Participant
-        // This triggers the SIP Trunk to dial the number and connect it to the room.
-        // The Agent (running separately) will join this room when it sees the job/room creation.
-        // Wait... for Explicit Dispatch (Job), we usually use the AgentDispatchClient or just rely on the Agent watching all rooms.
-        // 
-        // BUT, for Outbound calling, the flow is:
-        // 1. Create a Room (implicitly done by creating participant)
-        // 2. Add SIP Participant to Room.
-        // 3. The Agent (configured to join rooms) joins.
-
-        // HOWEVER, standard LiveKit Agent flow often uses a "Job" dispatch for explicit assignment.
-        // The `agent.py` provided listens for creating rooms? No, it's a Worker.
-        // `make_call.py` (which we are replacing) logic was:
-        //  api.create_sip_participant(...)
-        //
-        // So we just replicate `make_call.py` logic here.
-
+        // Metadata is read by the Python worker (agent.py -> ctx.job.metadata).
+        // The worker dials the SIP number itself using OUTBOUND_TRUNK_ID from
+        // Supabase settings / env, so we do NOT create a SIP participant here.
+        // A blank/omitted system_prompt makes the agent fall back to the Hindi
+        // Skyline Developers persona in prompts.py (DEFAULT_SYSTEM_PROMPT).
         const metadata = JSON.stringify({
             phone_number: phoneNumber,
-            user_prompt: prompt || "",
-            model_provider: modelProvider || "openai",
-            voice_id: voice || "alloy"
+            lead_name: leadName || "there",
+            ...(prompt ? { system_prompt: prompt } : {}),
         });
 
-        const info = await sipClient.createSipParticipant(
-            trunkId,
-            phoneNumber,
-            roomName,
-            {
-                participantIdentity: particpantIdentity,
-                participantName: "Customer",
-                roomMetadata: metadata, // Pass metadata so Agent knows context
-            }
-        );
+        console.log(`Dispatching agent '${AGENT_NAME}' to ${phoneNumber} in room ${roomName}`);
+
+        const dispatch = await agentDispatchClient.createDispatch(roomName, AGENT_NAME, {
+            metadata,
+        });
 
         return NextResponse.json({
             success: true,
             roomName,
-            dispatchId: info.sipCallId
+            dispatchId: dispatch.id,
         });
 
     } catch (error: any) {

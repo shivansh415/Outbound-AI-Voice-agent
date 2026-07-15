@@ -1,0 +1,1731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>OutboundAI — Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0d0d0d; --card: #161616; --card2: #1c1c1c; --border: #252525;
+  --accent: #00ff88; --accent2: #00ccff; --accent3: #cc88ff;
+  --danger: #ff4d4d; --warn: #ffaa00;
+  --muted: #5a5a5a; --text: #e0e0e0; --text2: #aaa;
+  --mono: 'SF Mono', 'Menlo', 'Courier New', monospace;
+  --sans: -apple-system, 'Segoe UI', system-ui, sans-serif;
+  --r: 8px;
+}
+body {
+  background: var(--bg); color: var(--text); font-family: var(--sans);
+  min-height: 100vh; line-height: 1.5; font-size: 14px;
+}
+a { color: var(--accent2); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Header */
+.header {
+  background: linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 100%);
+  border-bottom: 1px solid var(--border);
+  padding: 20px 32px; display: flex; align-items: center; justify-content: space-between;
+}
+.header h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+.header h1 span { color: var(--accent); }
+.status-pill {
+  display: inline-flex; align-items: center; gap: 8px; font-size: 12px;
+  padding: 6px 12px; background: rgba(0, 255, 136, 0.1);
+  border: 1px solid rgba(0, 255, 136, 0.3); border-radius: 20px; color: var(--accent);
+}
+.status-pill::before {
+  content: ''; width: 8px; height: 8px; background: var(--accent);
+  border-radius: 50%; animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; } 50% { opacity: 0.4; }
+}
+
+/* Nav Tabs */
+.tabs {
+  display: flex; gap: 4px; padding: 12px 32px; background: var(--card);
+  border-bottom: 1px solid var(--border); overflow-x: auto; white-space: nowrap;
+}
+.tabs::-webkit-scrollbar { height: 4px; }
+.tabs::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+.tab {
+  padding: 10px 16px; background: transparent; border: 1px solid transparent;
+  color: var(--text2); cursor: pointer; border-radius: var(--r);
+  font-size: 13px; font-weight: 500; transition: all 0.15s;
+}
+.tab:hover { color: var(--text); background: var(--card2); }
+.tab.active {
+  background: var(--card2); color: var(--accent); border-color: var(--border);
+}
+
+/* Main */
+main { padding: 24px 32px; max-width: 1600px; margin: 0 auto; }
+.panel { display: none; }
+.panel.active { display: block; animation: fadeIn 0.2s; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; } }
+
+/* Cards */
+.card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 24px; margin-bottom: 20px;
+}
+.card h2 {
+  font-size: 16px; font-weight: 600; margin-bottom: 16px;
+  color: var(--text); display: flex; align-items: center; gap: 8px;
+}
+.card h3 {
+  font-size: 14px; font-weight: 600; margin-bottom: 12px;
+  color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px;
+}
+.card-subtitle { color: var(--text2); font-size: 13px; margin-bottom: 20px; }
+
+/* KPI Grid */
+.kpi-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px; margin-bottom: 24px;
+}
+.kpi {
+  background: var(--card); border: 1px solid var(--border);
+  padding: 20px; border-radius: var(--r);
+}
+.kpi-label {
+  font-size: 12px; color: var(--text2); text-transform: uppercase;
+  letter-spacing: 0.5px; margin-bottom: 8px;
+}
+.kpi-value { font-size: 28px; font-weight: 700; color: var(--accent); }
+.kpi-value.warn { color: var(--warn); }
+.kpi-value.danger { color: var(--danger); }
+.kpi-value.info { color: var(--accent2); }
+
+/* Live Config Chips */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--card2); border: 1px solid var(--border);
+  padding: 6px 12px; border-radius: 16px; font-size: 12px; color: var(--text2);
+}
+.chip strong { color: var(--text); font-weight: 500; }
+.chip.ok { border-color: rgba(0, 255, 136, 0.4); color: var(--accent); }
+.chip.warn { border-color: rgba(255, 170, 0, 0.4); color: var(--warn); }
+
+/* Forms */
+.form-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px;
+}
+.form-row {
+  display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px;
+}
+label {
+  font-size: 12px; font-weight: 500; color: var(--text2);
+  text-transform: uppercase; letter-spacing: 0.5px;
+}
+input, select, textarea {
+  background: var(--card2); border: 1px solid var(--border); color: var(--text);
+  padding: 10px 12px; border-radius: var(--r); font-family: var(--sans); font-size: 14px;
+  transition: border-color 0.15s;
+}
+input:focus, select:focus, textarea:focus {
+  outline: none; border-color: var(--accent);
+}
+textarea { font-family: var(--mono); font-size: 13px; resize: vertical; min-height: 120px; }
+.field-hint { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.field-err { font-size: 12px; color: var(--danger); margin-top: 4px; }
+
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 36px; width: 100%; }
+.pw-eye {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 14px;
+}
+
+/* Buttons */
+button, .btn {
+  background: var(--accent); color: #000; padding: 10px 20px; border: none;
+  border-radius: var(--r); font-weight: 600; font-size: 13px; cursor: pointer;
+  transition: opacity 0.15s, transform 0.05s; font-family: var(--sans);
+}
+button:hover, .btn:hover { opacity: 0.9; }
+button:active, .btn:active { transform: translateY(1px); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-secondary {
+  background: var(--card2); color: var(--text); border: 1px solid var(--border);
+}
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-warn { background: var(--warn); color: #000; }
+.btn-info { background: var(--accent2); color: #000; }
+.btn-sm { padding: 6px 12px; font-size: 12px; }
+.btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Tables */
+.table-wrap {
+  border: 1px solid var(--border); border-radius: var(--r); overflow: auto; max-height: 640px;
+}
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead th {
+  background: var(--card2); text-align: left; padding: 12px 14px;
+  font-weight: 600; color: var(--text2); text-transform: uppercase;
+  letter-spacing: 0.5px; font-size: 11px; position: sticky; top: 0; z-index: 1;
+  border-bottom: 1px solid var(--border);
+}
+tbody td { padding: 12px 14px; border-bottom: 1px solid var(--border); color: var(--text); }
+tbody tr:hover { background: rgba(255, 255, 255, 0.02); }
+tbody tr.clickable { cursor: pointer; }
+
+/* Badges */
+.badge {
+  display: inline-flex; align-items: center; padding: 3px 10px;
+  border-radius: 12px; font-size: 11px; font-weight: 600; text-transform: capitalize;
+}
+.badge-ok { background: rgba(0, 255, 136, 0.15); color: var(--accent); }
+.badge-danger { background: rgba(255, 77, 77, 0.15); color: var(--danger); }
+.badge-warn { background: rgba(255, 170, 0, 0.15); color: var(--warn); }
+.badge-info { background: rgba(0, 204, 255, 0.15); color: var(--accent2); }
+.badge-muted { background: var(--card2); color: var(--text2); }
+
+/* Charts row */
+.charts-row {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px;
+}
+.chart-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 20px;
+}
+.chart-card h3 { margin-bottom: 12px; }
+.chart-container { position: relative; height: 260px; }
+.chart-full { grid-column: 1 / -1; }
+@media (max-width: 900px) { .charts-row { grid-template-columns: 1fr; } }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 24px; right: 24px; background: var(--card);
+  border: 1px solid var(--border); padding: 14px 20px; border-radius: var(--r);
+  color: var(--text); z-index: 1000; opacity: 0; transform: translateY(20px);
+  transition: opacity 0.2s, transform 0.2s; max-width: 380px; font-size: 13px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast.ok { border-left: 3px solid var(--accent); }
+.toast.err { border-left: 3px solid var(--danger); }
+.toast.warn { border-left: 3px solid var(--warn); }
+
+/* Progress bar */
+.progress {
+  height: 8px; background: var(--card2); border-radius: 4px; overflow: hidden;
+  margin-top: 8px;
+}
+.progress-fill {
+  height: 100%; background: var(--accent); width: 0%;
+  transition: width 0.3s;
+}
+.progress-text { font-size: 12px; color: var(--text2); margin-top: 4px; }
+
+/* Utils */
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.row-space { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mt-16 { margin-top: 16px; }
+.mt-24 { margin-top: 24px; }
+.mb-8 { margin-bottom: 8px; }
+.mb-16 { margin-bottom: 16px; }
+.text-muted { color: var(--text2); }
+.text-mono { font-family: var(--mono); }
+.text-sm { font-size: 12px; }
+.hidden { display: none !important; }
+.flex-1 { flex: 1; }
+.tag {
+  background: var(--card2); color: var(--text2); font-size: 11px;
+  padding: 2px 8px; border-radius: 10px; border: 1px solid var(--border);
+}
+
+.pagination { display: flex; gap: 4px; align-items: center; justify-content: center; margin-top: 16px; }
+.pagination button { background: var(--card2); color: var(--text); border: 1px solid var(--border); padding: 6px 12px; font-weight: 500; }
+.pagination button.active { background: var(--accent); color: #000; }
+
+.log-row { padding: 8px 12px; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 12px; }
+.log-row .lvl { display: inline-block; padding: 1px 8px; border-radius: 8px; font-size: 10px; margin-right: 8px; }
+.log-row .lvl.info { background: rgba(0, 204, 255, 0.15); color: var(--accent2); }
+.log-row .lvl.warning { background: rgba(255, 170, 0, 0.15); color: var(--warn); }
+.log-row .lvl.error { background: rgba(255, 77, 77, 0.15); color: var(--danger); }
+.log-row .ts { color: var(--muted); margin-right: 8px; }
+.log-row .src { color: var(--accent3); margin-right: 8px; }
+
+.settings-group { border-top: 1px solid var(--border); padding-top: 20px; margin-top: 20px; }
+.settings-group:first-child { border-top: none; padding-top: 0; margin-top: 0; }
+.settings-group h3 { margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+.settings-group .cfg { font-size: 11px; padding: 2px 8px; border-radius: 8px; background: rgba(0, 255, 136, 0.15); color: var(--accent); font-weight: 600; }
+
+.contact-detail { background: var(--card2); padding: 16px; border-radius: var(--r); margin-top: 16px; }
+
+.checkbox-row { display: flex; align-items: center; gap: 8px; }
+.checkbox-row input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; }
+.checkbox-row label { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text); cursor: pointer; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Outbound<span>AI</span></h1>
+  <div class="status-pill">System Online</div>
+</div>
+
+<nav class="tabs" id="tabs">
+  <button class="tab active" data-tab="stats">📊 Stats</button>
+  <button class="tab" data-tab="single">📞 Single Call</button>
+  <button class="tab" data-tab="batch">📋 Batch Call</button>
+  <button class="tab" data-tab="campaigns">🚀 Campaigns</button>
+  <button class="tab" data-tab="agents">🤖 Agents</button>
+  <button class="tab" data-tab="prompt">✏️ AI Prompt</button>
+  <button class="tab" data-tab="appointments">📅 Appointments</button>
+  <button class="tab" data-tab="calls">📝 Call Logs</button>
+  <button class="tab" data-tab="crm">👥 CRM</button>
+  <button class="tab" data-tab="settings">⚙️ Settings</button>
+  <button class="tab" data-tab="logs">📋 Logs</button>
+  <button class="tab" data-tab="setup">🔧 Setup</button>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════ STATS ═══════════════════════════════ -->
+<section class="panel active" data-panel="stats">
+  <div class="row-space mb-16">
+    <div>
+      <h2 style="font-size:20px;font-weight:700;">Overview</h2>
+      <div class="text-muted text-sm">Real-time performance across all campaigns</div>
+    </div>
+    <div class="text-sm text-muted">Auto-refresh every 10s</div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Total Calls</div><div class="kpi-value info" id="kpi-total">—</div></div>
+    <div class="kpi"><div class="kpi-label">Booked</div><div class="kpi-value" id="kpi-booked">—</div></div>
+    <div class="kpi"><div class="kpi-label">Not Interested</div><div class="kpi-value danger" id="kpi-notint">—</div></div>
+    <div class="kpi"><div class="kpi-label">Booking Rate</div><div class="kpi-value warn" id="kpi-rate">—</div></div>
+    <div class="kpi"><div class="kpi-label">Avg Duration</div><div class="kpi-value info" id="kpi-dur">—</div></div>
+  </div>
+
+  <div class="card">
+    <h3>Live Configuration</h3>
+    <div class="chips" id="live-config">Loading…</div>
+  </div>
+
+  <div class="charts-row">
+    <div class="chart-card">
+      <h3>Outcomes</h3>
+      <div class="chart-container"><canvas id="chart-outcomes"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Avg Duration by Outcome</h3>
+      <div class="chart-container"><canvas id="chart-duration"></canvas></div>
+    </div>
+    <div class="chart-card chart-full">
+      <h3>Calls — Last 14 Days</h3>
+      <div class="chart-container"><canvas id="chart-timeline"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════ SINGLE CALL ═══════════════════════════════ -->
+<section class="panel" data-panel="single">
+  <div class="card">
+    <h2>📞 Dispatch a Single Call</h2>
+    <div class="card-subtitle">The AI agent will dial out and speak from the moment the call connects.</div>
+
+    <form id="call-form">
+      <div class="form-grid">
+        <div class="form-row">
+          <label>Phone Number (E.164)</label>
+          <input type="tel" id="f-phone" placeholder="+919876543210" required>
+          <div class="field-hint">Include country code with a leading +</div>
+        </div>
+        <div class="form-row">
+          <label>Lead Name</label>
+          <input type="text" id="f-lead" placeholder="Shreyas" value="there">
+        </div>
+        <div class="form-row">
+          <label>Business Name</label>
+          <input type="text" id="f-biz" placeholder="Rapid X" value="our company">
+        </div>
+        <div class="form-row">
+          <label>Service Type</label>
+          <input type="text" id="f-service" placeholder="consultation" value="our service">
+        </div>
+        <div class="form-row">
+          <label>Agent Profile</label>
+          <select id="f-agent-profile">
+            <option value="">— Use global prompt/settings —</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="checkbox-row mb-16">
+        <input type="checkbox" id="f-custom-toggle">
+        <label for="f-custom-toggle">Override with a custom system prompt for this call</label>
+      </div>
+      <div class="form-row hidden" id="f-custom-wrap">
+        <label>Custom System Prompt (uses {lead_name}, {business_name}, {service_type})</label>
+        <textarea id="f-custom" rows="8"></textarea>
+      </div>
+
+      <button type="submit" id="f-submit">🚀 Dispatch Call</button>
+      <div id="f-msg" class="mt-16"></div>
+    </form>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════ BATCH CALL ═══════════════════════════════ -->
+<section class="panel" data-panel="batch">
+  <div class="card">
+    <h2>📋 Batch CSV Dispatcher</h2>
+    <div class="card-subtitle">Upload a CSV with a <code>phone</code> column. Optional columns: <code>lead_name</code>, <code>business_name</code>, <code>service_type</code>.</div>
+
+    <div class="form-grid">
+      <div class="form-row">
+        <label>Agent Profile</label>
+        <select id="bc-agent-profile">
+          <option value="">— Use global prompt/settings —</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>Delay Between Calls (seconds)</label>
+        <input type="number" id="bc-delay" value="3" min="0" max="60">
+      </div>
+      <div class="form-row">
+        <label>CSV File</label>
+        <input type="file" id="bc-file" accept=".csv,.txt">
+      </div>
+    </div>
+
+    <div class="btn-group mt-16">
+      <button class="btn-secondary" id="bc-parse">📄 Parse CSV</button>
+      <button id="bc-start" disabled>🚀 Start Batch</button>
+    </div>
+
+    <div class="mt-16 hidden" id="bc-progress-wrap">
+      <div class="progress"><div class="progress-fill" id="bc-progress-fill"></div></div>
+      <div class="progress-text" id="bc-progress-text">Ready</div>
+    </div>
+
+    <div class="mt-16 table-wrap hidden" id="bc-preview-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Phone</th><th>Lead</th><th>Business</th><th>Service</th><th>Status</th></tr></thead>
+        <tbody id="bc-preview-body"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════ CAMPAIGNS ═══════════════════════════════ -->
+<section class="panel" data-panel="campaigns">
+  <div class="card">
+    <h2>🚀 Create Campaign</h2>
+    <div class="card-subtitle">Run once, daily, or weekdays — scheduled via APScheduler.</div>
+
+    <div class="form-grid">
+      <div class="form-row">
+        <label>Campaign Name</label>
+        <input type="text" id="camp-name" placeholder="April warm leads">
+      </div>
+      <div class="form-row">
+        <label>Schedule Type</label>
+        <select id="camp-schedule">
+          <option value="once">Run once now</option>
+          <option value="daily">Daily</option>
+          <option value="weekdays">Weekdays (Mon–Fri)</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>Time (24h, IST)</label>
+        <input type="time" id="camp-time" value="09:00">
+      </div>
+      <div class="form-row">
+        <label>Delay Between Calls (s)</label>
+        <input type="number" id="camp-delay" value="3" min="0" max="60">
+      </div>
+      <div class="form-row">
+        <label>Agent Profile</label>
+        <select id="camp-agent-profile">
+          <option value="">— Use global settings —</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>CSV File</label>
+        <input type="file" id="camp-file" accept=".csv,.txt">
+      </div>
+    </div>
+
+    <div class="checkbox-row mb-16">
+      <input type="checkbox" id="camp-custom-toggle">
+      <label for="camp-custom-toggle">Use a campaign-specific system prompt</label>
+    </div>
+    <div class="form-row hidden" id="camp-custom-wrap">
+      <label>Campaign System Prompt</label>
+      <textarea id="camp-custom" rows="6"></textarea>
+    </div>
+
+    <div class="btn-group">
+      <button class="btn-secondary" id="camp-parse">📄 Parse CSV</button>
+      <button id="camp-create" disabled>✨ Create Campaign</button>
+    </div>
+
+    <div class="mt-16 table-wrap hidden" id="camp-preview-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Phone</th><th>Lead</th><th>Business</th><th>Service</th></tr></thead>
+        <tbody id="camp-preview-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>All Campaigns</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th><th>Schedule</th><th>Status</th>
+            <th>Contacts</th><th>Dispatched</th><th>Failed</th>
+            <th>Last Run</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="camp-list-body">
+          <tr><td colspan="8" class="text-muted" style="text-align:center;padding:24px;">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════ AGENTS ═══════════════════════════════ -->
+<section class="panel" data-panel="agents">
+  <div class="card">
+    <h2>🤖 Agent Profile Editor</h2>
+    <div class="card-subtitle">Reusable agent presets: voice + model + prompt + tools.</div>
+
+    <input type="hidden" id="ap-id">
+    <div class="form-grid">
+      <div class="form-row">
+        <label>Profile Name</label>
+        <input type="text" id="ap-name" placeholder="Sales — friendly female">
+      </div>
+      <div class="form-row">
+        <label>Voice</label>
+        <select id="ap-voice">
+          <optgroup label="Female voices">
+            <option value="Aoede">Aoede — warm, expressive ⭐</option>
+            <option value="Achernar">Achernar — soft & clear</option>
+            <option value="Autonoe">Autonoe — natural female</option>
+            <option value="Callirrhoe">Callirrhoe — gentle female</option>
+            <option value="Despina">Despina — bright female</option>
+            <option value="Erinome">Erinome — smooth female</option>
+            <option value="Gacrux">Gacrux — rich female</option>
+            <option value="Kore">Kore — soft, calm</option>
+            <option value="Laomedeia">Laomedeia — light female</option>
+            <option value="Leda">Leda — clear female</option>
+            <option value="Pulcherrima">Pulcherrima — warm female</option>
+            <option value="Sulafat">Sulafat — smooth female</option>
+            <option value="Vindemiatrix">Vindemiatrix — professional female</option>
+            <option value="Zephyr">Zephyr — airy female</option>
+          </optgroup>
+          <optgroup label="Male voices">
+            <option value="Achird">Achird — clear male</option>
+            <option value="Algenib">Algenib — strong male</option>
+            <option value="Algieba">Algieba — rich male</option>
+            <option value="Alnilam">Alnilam — deep male</option>
+            <option value="Charon">Charon — calm, deep</option>
+            <option value="Enceladus">Enceladus — expressive male</option>
+            <option value="Fenrir">Fenrir — confident male</option>
+            <option value="Iapetus">Iapetus — steady male</option>
+            <option value="Orus">Orus — warm male</option>
+            <option value="Perseus">Perseus — clear male</option>
+            <option value="Puck">Puck — bright, energetic</option>
+            <option value="Rasalgethi">Rasalgethi — bold male</option>
+            <option value="Sadachbia">Sadachbia — natural male</option>
+            <option value="Sadaltager">Sadaltager — smooth male</option>
+            <option value="Schedar">Schedar — professional male</option>
+            <option value="Umbriel">Umbriel — deep, calm</option>
+            <option value="Zubenelgenubi">Zubenelgenubi — resonant male</option>
+          </optgroup>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>Model</label>
+        <select id="ap-model">
+          <option value="gemini-live-2.5-flash-native-audio">gemini-live-2.5-flash-native-audio ⭐</option>
+          <option value="gemini-3.1-flash-live-preview">gemini-3.1-flash-live-preview</option>
+          <option value="gemini-2.5-flash-native-audio-preview-12-2025">gemini-2.5-flash-native-audio-preview-12-2025</option>
+          <option value="gemini-2.0-flash-exp">gemini-2.0-flash-exp</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>Enabled Tools (JSON array, empty = all)</label>
+        <input type="text" id="ap-tools" value="[]" placeholder='["check_availability","book_appointment"]'>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <label>System Prompt</label>
+      <textarea id="ap-prompt" rows="8" placeholder="Leave blank to inherit global prompt…"></textarea>
+    </div>
+
+    <div class="checkbox-row mb-16">
+      <input type="checkbox" id="ap-default">
+      <label for="ap-default">Make this the default profile</label>
+    </div>
+
+    <div class="btn-group">
+      <button id="ap-save">💾 Save Profile</button>
+      <button class="btn-secondary" id="ap-reset">↻ New / Reset</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Saved Profiles</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Name</th><th>Voice</th><th>Model</th><th>Default</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="ap-list-body">
+          <tr><td colspan="5" class="text-muted" style="text-align:center;padding:24px;">No profiles yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════ PROMPT ═══════════════════════════════ -->
+<section class="panel" data-panel="prompt">
+  <div class="card">
+    <h2>✏️ Global System Prompt</h2>
+    <div class="card-subtitle">Applied to every call unless overridden by an agent profile or per-call prompt.</div>
+
+    <div class="form-row">
+      <label>Prompt template</label>
+      <textarea id="prompt-text" rows="24"></textarea>
+      <div class="field-hint">Placeholders: <code>{lead_name}</code>, <code>{business_name}</code>, <code>{service_type}</code></div>
+    </div>
+    <div class="row-space">
+      <div class="text-sm text-muted"><span id="prompt-count">0</span> chars</div>
+      <div class="btn-group">
+        <button id="prompt-save">💾 Save</button>
+        <button class="btn-secondary" id="prompt-reset">↻ Reset to Default</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════ APPOINTMENTS ═══════════════════════════════ -->
+<section class="panel" data-panel="appointments">
+  <div class="card">
+    <div class="row-space mb-16">
+      <h2>📅 Appointments</h2>
+      <div class="row">
+        <label style="text-transform:none;letter-spacing:0;color:var(--text2);">Filter date:</label>
+        <input type="date" id="appt-date">
+        <button class="btn-secondary btn-sm" id="appt-clear">Clear</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Booking ID</th><th>Name</th><th>Phone</th><th>Date</th><th>Time</th><th>Service</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="appt-body">
+          <tr><td colspan="8" class="text-muted" style="text-align:center;padding:24px;">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════ CALL LOGS ═══════════════════════════════ -->
+<section class="panel" data-panel="calls">
+  <div class="card">
+    <h2>📝 Call Logs</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Time</th><th>Phone</th><th>Lead</th><th>Outcome</th><th>Duration</th><th>Reason</th><th>Recording</th><th>Notes</th></tr>
+        </thead>
+        <tbody id="calls-body">
+          <tr><td colspan="8" class="text-muted" style="text-align:center;padding:24px;">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pagination" id="calls-pagination"></div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════ CRM ═══════════════════════════════ -->
+<section class="panel" data-panel="crm">
+  <div class="card">
+    <h2>👥 Contacts</h2>
+    <div class="card-subtitle">Aggregated by phone number. Click a row to see call history.</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Phone</th><th>Name</th><th>Total Calls</th><th>Booked</th><th>Last Outcome</th><th>Last Call</th></tr>
+        </thead>
+        <tbody id="crm-body">
+          <tr><td colspan="6" class="text-muted" style="text-align:center;padding:24px;">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="crm-detail"></div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════ SETTINGS ═══════════════════════════════ -->
+<section class="panel" data-panel="settings">
+  <div class="card">
+    <h2>⚙️ Bring Your Own Keys</h2>
+    <div class="card-subtitle">Values saved here persist in Supabase and override environment variables. <strong>Always click Save after changing a group.</strong></div>
+    <div class="row mb-16">
+      <button class="btn-sm btn-secondary" id="btn-reload-settings">🔄 Reload from Supabase</button>
+      <span class="text-sm text-muted">— pull the latest saved values into the form</span>
+    </div>
+
+    <div class="settings-group">
+      <h3>🎥 LiveKit <span id="cfg-livekit" class="cfg hidden">configured</span></h3>
+      <div class="form-grid">
+        <div class="form-row"><label>LIVEKIT_URL</label><input type="text" id="s-LIVEKIT_URL" placeholder="wss://your-project.livekit.cloud"></div>
+        <div class="form-row"><label>LIVEKIT_API_KEY</label><div class="pw-wrap"><input type="password" id="s-LIVEKIT_API_KEY"><button class="pw-eye" data-target="s-LIVEKIT_API_KEY" type="button">👁</button></div></div>
+        <div class="form-row"><label>LIVEKIT_API_SECRET</label><div class="pw-wrap"><input type="password" id="s-LIVEKIT_API_SECRET"><button class="pw-eye" data-target="s-LIVEKIT_API_SECRET" type="button">👁</button></div></div>
+      </div>
+      <button class="btn-sm" data-group="livekit">💾 Save LiveKit</button>
+    </div>
+
+    <div class="settings-group">
+      <h3>🤖 Google Gemini <span id="cfg-gemini" class="cfg hidden">configured</span></h3>
+      <div class="form-grid">
+        <div class="form-row"><label>GOOGLE_API_KEY</label><div class="pw-wrap"><input type="password" id="s-GOOGLE_API_KEY"><button class="pw-eye" data-target="s-GOOGLE_API_KEY" type="button">👁</button></div></div>
+        <div class="form-row">
+          <label>GEMINI_MODEL</label>
+          <select id="s-GEMINI_MODEL">
+            <option value="gemini-live-2.5-flash-native-audio">gemini-live-2.5-flash-native-audio ⭐ (recommended)</option>
+            <option value="gemini-3.1-flash-live-preview">gemini-3.1-flash-live-preview</option>
+            <option value="gemini-2.5-flash-native-audio-preview-12-2025">gemini-2.5-flash-native-audio-preview-12-2025</option>
+            <option value="gemini-2.0-flash-exp">gemini-2.0-flash-exp (most compatible)</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>GEMINI_TTS_VOICE</label>
+          <select id="s-GEMINI_TTS_VOICE">
+            <optgroup label="Female voices">
+              <option value="Aoede">Aoede ⭐</option>
+              <option value="Achernar">Achernar</option>
+              <option value="Autonoe">Autonoe</option>
+              <option value="Callirrhoe">Callirrhoe</option>
+              <option value="Despina">Despina</option>
+              <option value="Erinome">Erinome</option>
+              <option value="Gacrux">Gacrux</option>
+              <option value="Kore">Kore</option>
+              <option value="Laomedeia">Laomedeia</option>
+              <option value="Leda">Leda</option>
+              <option value="Pulcherrima">Pulcherrima</option>
+              <option value="Sulafat">Sulafat</option>
+              <option value="Vindemiatrix">Vindemiatrix</option>
+              <option value="Zephyr">Zephyr</option>
+            </optgroup>
+            <optgroup label="Male voices">
+              <option value="Achird">Achird</option>
+              <option value="Algenib">Algenib</option>
+              <option value="Algieba">Algieba</option>
+              <option value="Alnilam">Alnilam</option>
+              <option value="Charon">Charon</option>
+              <option value="Enceladus">Enceladus</option>
+              <option value="Fenrir">Fenrir</option>
+              <option value="Iapetus">Iapetus</option>
+              <option value="Orus">Orus</option>
+              <option value="Perseus">Perseus</option>
+              <option value="Puck">Puck</option>
+              <option value="Rasalgethi">Rasalgethi</option>
+              <option value="Sadachbia">Sadachbia</option>
+              <option value="Sadaltager">Sadaltager</option>
+              <option value="Schedar">Schedar</option>
+              <option value="Umbriel">Umbriel</option>
+              <option value="Zubenelgenubi">Zubenelgenubi</option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>USE_GEMINI_REALTIME</label>
+          <select id="s-USE_GEMINI_REALTIME">
+            <option value="true">true (Gemini Live realtime)</option>
+            <option value="false">false (pipeline fallback)</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn-sm" data-group="gemini">💾 Save Gemini</button>
+    </div>
+
+    <div class="settings-group">
+      <h3>📞 Vobiz SIP <span id="cfg-vobiz" class="cfg hidden">configured</span></h3>
+      <div class="form-grid">
+        <div class="form-row"><label>VOBIZ_SIP_DOMAIN</label><input type="text" id="s-VOBIZ_SIP_DOMAIN"></div>
+        <div class="form-row"><label>VOBIZ_USERNAME</label><input type="text" id="s-VOBIZ_USERNAME"></div>
+        <div class="form-row"><label>VOBIZ_PASSWORD</label><div class="pw-wrap"><input type="password" id="s-VOBIZ_PASSWORD"><button class="pw-eye" data-target="s-VOBIZ_PASSWORD" type="button">👁</button></div></div>
+        <div class="form-row"><label>VOBIZ_OUTBOUND_NUMBER</label><input type="text" id="s-VOBIZ_OUTBOUND_NUMBER" placeholder="+919876543210"></div>
+        <div class="form-row"><label>OUTBOUND_TRUNK_ID</label><input type="text" id="s-OUTBOUND_TRUNK_ID" placeholder="Auto-filled after creation"></div>
+        <div class="form-row"><label>DEFAULT_TRANSFER_NUMBER</label><input type="text" id="s-DEFAULT_TRANSFER_NUMBER" placeholder="+919876543210"></div>
+      </div>
+      <div class="btn-group">
+        <button class="btn-sm" data-group="vobiz">💾 Save Vobiz</button>
+        <button class="btn-sm btn-info" id="btn-create-trunk">⚡ Create SIP Trunk in LiveKit</button>
+        <button class="btn-sm btn-secondary" id="btn-verify-trunk">🔍 Verify Vobiz ↔ LiveKit</button>
+        <button class="btn-sm btn-warn" id="btn-sync-trunk">🔄 Sync trunk auth to LiveKit</button>
+      </div>
+      <div id="verify-result" class="mt-16"></div>
+    </div>
+
+    <div class="settings-group">
+      <h3>💬 Twilio SMS <span id="cfg-twilio" class="cfg hidden">configured</span></h3>
+      <div class="form-grid">
+        <div class="form-row"><label>TWILIO_ACCOUNT_SID</label><input type="text" id="s-TWILIO_ACCOUNT_SID"></div>
+        <div class="form-row"><label>TWILIO_AUTH_TOKEN</label><div class="pw-wrap"><input type="password" id="s-TWILIO_AUTH_TOKEN"><button class="pw-eye" data-target="s-TWILIO_AUTH_TOKEN" type="button">👁</button></div></div>
+        <div class="form-row"><label>TWILIO_FROM_NUMBER</label><input type="text" id="s-TWILIO_FROM_NUMBER"></div>
+      </div>
+      <button class="btn-sm" data-group="twilio">💾 Save Twilio</button>
+    </div>
+
+    <div class="settings-group">
+      <h3>🎙 S3 Call Recordings <span id="cfg-s3" class="cfg hidden">configured</span></h3>
+      <div class="form-grid">
+        <div class="form-row"><label>S3_ACCESS_KEY_ID</label><input type="text" id="s-S3_ACCESS_KEY_ID"></div>
+        <div class="form-row"><label>S3_SECRET_ACCESS_KEY</label><div class="pw-wrap"><input type="password" id="s-S3_SECRET_ACCESS_KEY"><button class="pw-eye" data-target="s-S3_SECRET_ACCESS_KEY" type="button">👁</button></div></div>
+        <div class="form-row"><label>S3_ENDPOINT_URL</label><input type="text" id="s-S3_ENDPOINT_URL"></div>
+        <div class="form-row"><label>S3_REGION</label><input type="text" id="s-S3_REGION" placeholder="ap-northeast-1"></div>
+        <div class="form-row"><label>S3_BUCKET</label><input type="text" id="s-S3_BUCKET"></div>
+      </div>
+      <button class="btn-sm" data-group="s3">💾 Save S3</button>
+    </div>
+
+    <div class="settings-group">
+      <h3>📆 Cal.com <span id="cfg-calcom" class="cfg hidden">configured</span></h3>
+      <div class="form-grid">
+        <div class="form-row"><label>CALCOM_API_KEY</label><div class="pw-wrap"><input type="password" id="s-CALCOM_API_KEY"><button class="pw-eye" data-target="s-CALCOM_API_KEY" type="button">👁</button></div></div>
+        <div class="form-row"><label>CALCOM_EVENT_TYPE_ID</label><input type="text" id="s-CALCOM_EVENT_TYPE_ID"></div>
+        <div class="form-row"><label>CALCOM_TIMEZONE</label><input type="text" id="s-CALCOM_TIMEZONE" placeholder="Asia/Kolkata"></div>
+      </div>
+      <button class="btn-sm" data-group="calcom">💾 Save Cal.com</button>
+    </div>
+
+    <div class="settings-group">
+      <h3>🛠 Tool Toggles</h3>
+      <div class="card-subtitle text-sm">Enable specific tools globally. Empty = all tools enabled.</div>
+      <div id="tool-toggles" class="row" style="gap:16px;flex-wrap:wrap;"></div>
+      <button class="btn-sm mt-16" id="btn-save-tools">💾 Save Tool Toggles</button>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════ LOGS ═══════════════════════════════ -->
+<section class="panel" data-panel="logs">
+  <div class="card">
+    <div class="row-space mb-16">
+      <h2>📋 Live Logs</h2>
+      <div class="row">
+        <select id="log-level">
+          <option value="">All levels</option>
+          <option value="info">Info</option>
+          <option value="warning">Warning</option>
+          <option value="error">Error</option>
+        </select>
+        <select id="log-source">
+          <option value="">All sources</option>
+          <option value="agent">agent</option>
+          <option value="server">server</option>
+        </select>
+        <button class="btn-sm btn-secondary" id="log-pause">⏸ Pause</button>
+        <button class="btn-sm btn-danger" id="log-clear">🗑 Clear</button>
+      </div>
+    </div>
+    <div class="table-wrap" style="max-height:640px;">
+      <div id="log-body">
+        <div class="log-row text-muted">Loading…</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════ SETUP ═══════════════════════════════ -->
+<section class="panel" data-panel="setup">
+  <div class="card">
+    <h2>🔧 Quick-Start</h2>
+    <ol style="padding-left:20px;line-height:2;color:var(--text2);">
+      <li>Run <code>supabase_schema.sql</code> in Supabase → SQL Editor</li>
+      <li>Fill in <strong>Settings → LiveKit + Gemini + Vobiz</strong>, then <strong>Save</strong> each group</li>
+      <li>Click <strong>⚡ Create SIP Trunk in LiveKit</strong> — auto-populates OUTBOUND_TRUNK_ID</li>
+      <li>Customise <strong>AI Prompt</strong> or create a specialised <strong>Agent Profile</strong></li>
+      <li>Go to <strong>Single Call</strong>, enter your own number in E.164 format, dispatch</li>
+      <li>Hear the AI greet you within ~5s of pickup</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>💰 Cost per Minute</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Service</th><th>Cost/min</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>Vobiz SIP</td><td>₹1.00</td><td>Fixed telephony cost</td></tr>
+          <tr><td>LiveKit Cloud</td><td>₹0.17 ($0.002)</td><td>100k free minutes/mo</td></tr>
+          <tr><td>Gemini Live</td><td>₹0.03</td><td>Free tier covers most usage</td></tr>
+          <tr><td><strong>Total realtime</strong></td><td><strong>≈ ₹1.20</strong></td><td>Under ₹1.50/min target</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+// ═══════════════════════════════ CORE UTILITIES ═══════════════════════════════
+
+const $ = id => document.getElementById(id);
+const $$ = sel => document.querySelectorAll(sel);
+const el = (tag, opts = {}) => Object.assign(document.createElement(tag), opts);
+
+const api = (path, opts) => fetch(path, opts).then(async r => {
+  const text = await r.text();
+  let data; try { data = text ? JSON.parse(text) : {}; } catch { data = { raw: text }; }
+  if (!r.ok) throw new Error(data.detail || data.error || `HTTP ${r.status}`);
+  return data;
+});
+const apiPost = (path, body) => api(path, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body || {})
+});
+const apiPatch = (path, body) => api(path, {
+  method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body || {})
+});
+const apiPut = (path, body) => api(path, {
+  method: 'PUT', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body || {})
+});
+const apiDel = path => api(path, { method: 'DELETE' });
+
+let toastTimer = null;
+function toast(msg, type = 'ok') {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+const escapeHtml = s => (s == null ? '' : String(s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
+
+const fmtDate = ts => ts ? new Date(ts).toLocaleString() : '—';
+const fmtDur = s => {
+  if (!s) return '0s';
+  const m = Math.floor(s / 60), sec = s % 60;
+  return m ? `${m}m ${sec}s` : `${sec}s`;
+};
+
+const outcomeClass = o => ({
+  booked: 'ok', not_interested: 'danger', wrong_number: 'muted',
+  voicemail: 'warn', no_answer: 'muted', callback_requested: 'info',
+})[o] || 'muted';
+
+// ═══════════════════════════════ TABS ═══════════════════════════════
+
+const TAB_LOADERS = {
+  stats: () => { loadStats(); loadLiveConfig(); },
+  single: () => loadAgentProfiles(),
+  batch: () => loadAgentProfiles(),
+  campaigns: () => { loadAgentProfiles(); loadCampaigns(); },
+  agents: () => loadAgentProfiles(),
+  prompt: () => loadPrompt(),
+  appointments: () => loadAppointments(),
+  calls: () => loadCalls(1),
+  crm: () => loadCRM(),
+  settings: () => loadSettings(),
+  logs: () => loadLogs(),
+  setup: () => {},
+};
+
+function switchTab(name) {
+  $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  $$('.panel').forEach(p => p.classList.toggle('active', p.dataset.panel === name));
+  const fn = TAB_LOADERS[name];
+  if (fn) fn();
+}
+
+$$('.tab').forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab)));
+
+// ═══════════════════════════════ STATS + CHARTS ═══════════════════════════════
+
+const charts = {};
+
+function makeChart(id, type, data, options = {}) {
+  const canvas = $(id);
+  if (!canvas) return;
+  if (charts[id]) { charts[id].destroy(); }
+  charts[id] = new Chart(canvas, {
+    type, data,
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          labels: { color: '#aaa', font: { size: 11 } },
+          position: type === 'doughnut' ? 'right' : 'top',
+        },
+      },
+      scales: type === 'doughnut' ? {} : {
+        x: { ticks: { color: '#666', font: { size: 10 } }, grid: { color: '#252525' } },
+        y: { ticks: { color: '#666', font: { size: 10 } }, grid: { color: '#252525' }, beginAtZero: true },
+      },
+      ...options,
+    },
+  });
+}
+
+function renderCharts(d) {
+  const outLabels = Object.keys(d.outcomes || {});
+  const outVals = outLabels.map(k => d.outcomes[k]);
+  const outColors = ['#00ff88', '#ff4d4d', '#ffaa00', '#00ccff', '#cc88ff', '#888'];
+  makeChart('chart-outcomes', 'doughnut', {
+    labels: outLabels,
+    datasets: [{ data: outVals, backgroundColor: outColors, borderColor: '#0d0d0d', borderWidth: 2 }],
+  });
+
+  const timeline = d.timeline || [];
+  makeChart('chart-timeline', 'line', {
+    labels: timeline.map(t => t.date.slice(5)),
+    datasets: [{
+      label: 'Calls', data: timeline.map(t => t.count),
+      borderColor: '#00ff88', backgroundColor: 'rgba(0,255,136,0.1)',
+      tension: 0.3, fill: true, pointRadius: 3,
+    }],
+  });
+
+  const durMap = d.duration_by_outcome || {};
+  const durLabels = Object.keys(durMap);
+  makeChart('chart-duration', 'bar', {
+    labels: durLabels,
+    datasets: [{
+      label: 'Avg seconds', data: durLabels.map(k => Math.round(durMap[k])),
+      backgroundColor: durLabels.map((_, i) => outColors[i % outColors.length]),
+    }],
+  }, { plugins: { legend: { display: false } } });
+}
+
+async function loadStats() {
+  try {
+    const s = await api('/api/stats');
+    $('kpi-total').textContent = s.total_calls || 0;
+    $('kpi-booked').textContent = s.booked || 0;
+    $('kpi-notint').textContent = s.not_interested || 0;
+    $('kpi-rate').textContent = `${s.booking_rate_percent || 0}%`;
+    $('kpi-dur').textContent = fmtDur(Math.round(s.avg_duration_seconds || 0));
+    renderCharts(s);
+  } catch (e) {
+    toast(`Stats: ${e.message}`, 'err');
+  }
+}
+
+async function loadLiveConfig() {
+  try {
+    const s = await api('/api/settings');
+    const chips = [];
+    const g = (k) => (s[k] && s[k].value) || '—';
+    const c = (k) => s[k] && s[k].configured;
+    chips.push(`<span class="chip ${c('LIVEKIT_URL') ? 'ok' : 'warn'}"><strong>LiveKit</strong> ${c('LIVEKIT_URL') ? 'ready' : 'not set'}</span>`);
+    chips.push(`<span class="chip ${c('GOOGLE_API_KEY') ? 'ok' : 'warn'}"><strong>Gemini</strong> ${g('GEMINI_MODEL')}</span>`);
+    chips.push(`<span class="chip"><strong>Voice</strong> ${g('GEMINI_TTS_VOICE')}</span>`);
+    chips.push(`<span class="chip ${c('OUTBOUND_TRUNK_ID') ? 'ok' : 'warn'}"><strong>SIP Trunk</strong> ${c('OUTBOUND_TRUNK_ID') ? g('OUTBOUND_TRUNK_ID') : 'not created'}</span>`);
+    chips.push(`<span class="chip ${c('TWILIO_ACCOUNT_SID') ? 'ok' : ''}"><strong>SMS</strong> ${c('TWILIO_ACCOUNT_SID') ? 'Twilio' : 'off'}</span>`);
+    chips.push(`<span class="chip ${c('CALCOM_API_KEY') ? 'ok' : ''}"><strong>Cal.com</strong> ${c('CALCOM_API_KEY') ? 'linked' : 'off'}</span>`);
+    chips.push(`<span class="chip ${c('S3_ACCESS_KEY_ID') ? 'ok' : ''}"><strong>Recordings</strong> ${c('S3_ACCESS_KEY_ID') ? 'S3' : 'off'}</span>`);
+    $('live-config').innerHTML = chips.join('');
+  } catch (e) {
+    $('live-config').innerHTML = `<span class="chip warn">Could not load: ${escapeHtml(e.message)}</span>`;
+  }
+}
+
+// ═══════════════════════════════ AGENT PROFILES ═══════════════════════════════
+
+let CACHED_PROFILES = [];
+
+async function loadAgentProfiles() {
+  try {
+    const raw = await api('/api/agent-profiles');
+    const profiles = Array.isArray(raw) ? raw : [];
+    CACHED_PROFILES = profiles;
+
+    ['f-agent-profile', 'bc-agent-profile', 'camp-agent-profile'].forEach(id => {
+      const s = $(id);
+      if (!s) return;
+      const cur = s.value;
+      s.innerHTML = '<option value="">— Use global settings —</option>';
+      profiles.forEach(p => {
+        const opt = el('option', { value: p.id, textContent: `${p.name}${p.is_default ? ' ★' : ''} — ${p.voice}` });
+        s.appendChild(opt);
+      });
+      if (cur) s.value = cur;
+    });
+
+    const body = $('ap-list-body');
+    if (!profiles.length) {
+      body.innerHTML = '<tr><td colspan="5" class="text-muted" style="text-align:center;padding:24px;">No profiles yet. Create one below.</td></tr>';
+      return;
+    }
+    body.innerHTML = profiles.map(p => `
+      <tr>
+        <td><strong>${escapeHtml(p.name)}</strong></td>
+        <td>${escapeHtml(p.voice)}</td>
+        <td class="text-mono text-sm">${escapeHtml(p.model)}</td>
+        <td>${p.is_default ? '<span class="badge badge-ok">★ Default</span>' : ''}</td>
+        <td class="row">
+          <button class="btn-sm btn-secondary" onclick="editAgentProfile('${p.id}')">✏️ Edit</button>
+          <button class="btn-sm btn-info" onclick="setDefaultAgentProfile('${p.id}','${escapeHtml(p.name)}')">★ Default</button>
+          <button class="btn-sm btn-danger" onclick="deleteAgentProfile('${p.id}','${escapeHtml(p.name)}')">🗑</button>
+        </td>
+      </tr>
+    `).join('');
+  } catch (e) {
+    console.warn('agent-profiles', e);
+    const body = $('ap-list-body');
+    if (body) body.innerHTML = `<tr><td colspan="5" class="text-muted" style="text-align:center;padding:24px;">Could not load. Run supabase_schema.sql.</td></tr>`;
+  }
+}
+
+async function saveAgentProfile() {
+  const id = $('ap-id').value;
+  const body = {
+    name: $('ap-name').value.trim(),
+    voice: $('ap-voice').value,
+    model: $('ap-model').value,
+    system_prompt: $('ap-prompt').value.trim() || null,
+    enabled_tools: $('ap-tools').value.trim() || '[]',
+    is_default: $('ap-default').checked,
+  };
+  if (!body.name) { toast('Profile name is required', 'err'); return; }
+  try {
+    if (id) { await apiPut(`/api/agent-profiles/${id}`, body); toast('Profile updated', 'ok'); }
+    else { await apiPost('/api/agent-profiles', body); toast('Profile created', 'ok'); }
+    resetAgentForm();
+    loadAgentProfiles();
+  } catch (e) { toast(`Save failed: ${e.message}`, 'err'); }
+}
+
+window.editAgentProfile = async function (id) {
+  try {
+    const p = await api(`/api/agent-profiles/${id}`);
+    $('ap-id').value = p.id;
+    $('ap-name').value = p.name || '';
+    $('ap-voice').value = p.voice || 'Aoede';
+    $('ap-model').value = p.model || 'gemini-3.1-flash-live-preview';
+    $('ap-tools').value = p.enabled_tools || '[]';
+    $('ap-prompt').value = p.system_prompt || '';
+    $('ap-default').checked = !!p.is_default;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    toast(`Editing ${p.name}`, 'ok');
+  } catch (e) { toast(`Load failed: ${e.message}`, 'err'); }
+};
+
+window.deleteAgentProfile = async function (id, name) {
+  if (!confirm(`Delete profile "${name}"?`)) return;
+  try { await apiDel(`/api/agent-profiles/${id}`); toast('Deleted', 'ok'); loadAgentProfiles(); }
+  catch (e) { toast(`Delete failed: ${e.message}`, 'err'); }
+};
+
+window.setDefaultAgentProfile = async function (id, name) {
+  try { await apiPost(`/api/agent-profiles/${id}/set-default`); toast(`${name} is now default`, 'ok'); loadAgentProfiles(); }
+  catch (e) { toast(`Failed: ${e.message}`, 'err'); }
+};
+
+function resetAgentForm() {
+  $('ap-id').value = '';
+  $('ap-name').value = '';
+  $('ap-voice').value = 'Aoede';
+  $('ap-model').value = 'gemini-3.1-flash-live-preview';
+  $('ap-tools').value = '[]';
+  $('ap-prompt').value = '';
+  $('ap-default').checked = false;
+}
+
+$('ap-save').addEventListener('click', saveAgentProfile);
+$('ap-reset').addEventListener('click', resetAgentForm);
+
+// ═══════════════════════════════ SINGLE CALL ═══════════════════════════════
+
+$('f-custom-toggle').addEventListener('change', e => {
+  $('f-custom-wrap').classList.toggle('hidden', !e.target.checked);
+});
+
+$('call-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const phone = $('f-phone').value.trim();
+  const body = {
+    phone,
+    lead_name: $('f-lead').value.trim() || 'there',
+    business_name: $('f-biz').value.trim() || 'our company',
+    service_type: $('f-service').value.trim() || 'our service',
+    agent_profile_id: $('f-agent-profile').value || null,
+  };
+  if ($('f-custom-toggle').checked) {
+    body.system_prompt = $('f-custom').value.trim() || null;
+  }
+  const msg = $('f-msg');
+  const btn = $('f-submit');
+  btn.disabled = true;
+  msg.innerHTML = '<div class="text-muted">Dispatching…</div>';
+  try {
+    const res = await apiPost('/api/call', body);
+    msg.innerHTML = `<div class="chip ok">✓ Dispatched to ${escapeHtml(res.phone)} — room ${escapeHtml(res.room)}</div>`;
+    toast(`Call dispatched to ${phone}`, 'ok');
+  } catch (err) {
+    msg.innerHTML = `<div class="chip warn">✗ ${escapeHtml(err.message)}</div>`;
+    toast(err.message, 'err');
+  } finally { btn.disabled = false; }
+});
+
+// ═══════════════════════════════ BATCH CALL ═══════════════════════════════
+
+let BATCH_CONTACTS = [];
+
+function parseCSV(text) {
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (!lines.length) return [];
+  const header = lines[0].toLowerCase().split(',').map(s => s.trim());
+  const has = k => header.indexOf(k);
+  const iPhone = has('phone');
+  if (iPhone === -1) {
+    // Fall back: assume every non-header line is a phone number
+    return lines.map(p => ({ phone: p })).filter(c => c.phone.startsWith('+'));
+  }
+  const iLead = has('lead_name'), iBiz = has('business_name'), iSvc = has('service_type');
+  return lines.slice(1).map(line => {
+    const parts = line.split(',').map(s => s.trim());
+    return {
+      phone: parts[iPhone] || '',
+      lead_name: iLead >= 0 ? parts[iLead] : undefined,
+      business_name: iBiz >= 0 ? parts[iBiz] : undefined,
+      service_type: iSvc >= 0 ? parts[iSvc] : undefined,
+    };
+  }).filter(c => c.phone.startsWith('+'));
+}
+
+$('bc-parse').addEventListener('click', async () => {
+  const f = $('bc-file').files[0];
+  if (!f) { toast('Choose a CSV file first', 'err'); return; }
+  const text = await f.text();
+  BATCH_CONTACTS = parseCSV(text);
+  if (!BATCH_CONTACTS.length) { toast('No valid E.164 numbers found', 'err'); return; }
+  const tbody = $('bc-preview-body');
+  tbody.innerHTML = BATCH_CONTACTS.slice(0, 100).map((c, i) => `
+    <tr id="bc-row-${i}">
+      <td>${i + 1}</td>
+      <td class="text-mono">${escapeHtml(c.phone)}</td>
+      <td>${escapeHtml(c.lead_name || '')}</td>
+      <td>${escapeHtml(c.business_name || '')}</td>
+      <td>${escapeHtml(c.service_type || '')}</td>
+      <td><span class="tag">pending</span></td>
+    </tr>`).join('');
+  $('bc-preview-wrap').classList.remove('hidden');
+  $('bc-start').disabled = false;
+  toast(`Parsed ${BATCH_CONTACTS.length} contacts`, 'ok');
+});
+
+$('bc-start').addEventListener('click', async () => {
+  if (!BATCH_CONTACTS.length) return;
+  const delay = Math.max(0, parseInt($('bc-delay').value, 10) || 0) * 1000;
+  const profileId = $('bc-agent-profile').value || null;
+  $('bc-start').disabled = true;
+  $('bc-progress-wrap').classList.remove('hidden');
+  const fill = $('bc-progress-fill');
+  const text = $('bc-progress-text');
+
+  let ok = 0, fail = 0;
+  for (let i = 0; i < BATCH_CONTACTS.length; i++) {
+    const c = BATCH_CONTACTS[i];
+    const row = $(`bc-row-${i}`);
+    try {
+      await apiPost('/api/call', {
+        phone: c.phone,
+        lead_name: c.lead_name || 'there',
+        business_name: c.business_name || 'our company',
+        service_type: c.service_type || 'our service',
+        agent_profile_id: profileId,
+      });
+      ok++;
+      if (row) row.cells[5].innerHTML = '<span class="badge badge-ok">sent</span>';
+    } catch (e) {
+      fail++;
+      if (row) row.cells[5].innerHTML = `<span class="badge badge-danger">${escapeHtml(e.message.slice(0, 40))}</span>`;
+    }
+    const pct = Math.round(((i + 1) / BATCH_CONTACTS.length) * 100);
+    fill.style.width = `${pct}%`;
+    text.textContent = `${i + 1}/${BATCH_CONTACTS.length} — ${ok} ok, ${fail} failed`;
+    if (i < BATCH_CONTACTS.length - 1) await new Promise(r => setTimeout(r, delay));
+  }
+  $('bc-start').disabled = false;
+  toast(`Batch done: ${ok} sent, ${fail} failed`, fail ? 'warn' : 'ok');
+});
+
+// ═══════════════════════════════ CAMPAIGNS ═══════════════════════════════
+
+let CAMPAIGN_CONTACTS = [];
+
+$('camp-custom-toggle').addEventListener('change', e => {
+  $('camp-custom-wrap').classList.toggle('hidden', !e.target.checked);
+});
+
+$('camp-parse').addEventListener('click', async () => {
+  const f = $('camp-file').files[0];
+  if (!f) { toast('Choose a CSV first', 'err'); return; }
+  const text = await f.text();
+  CAMPAIGN_CONTACTS = parseCSV(text);
+  if (!CAMPAIGN_CONTACTS.length) { toast('No valid numbers', 'err'); return; }
+  $('camp-preview-body').innerHTML = CAMPAIGN_CONTACTS.slice(0, 100).map((c, i) => `
+    <tr><td>${i + 1}</td><td class="text-mono">${escapeHtml(c.phone)}</td>
+    <td>${escapeHtml(c.lead_name || '')}</td>
+    <td>${escapeHtml(c.business_name || '')}</td>
+    <td>${escapeHtml(c.service_type || '')}</td></tr>`).join('');
+  $('camp-preview-wrap').classList.remove('hidden');
+  $('camp-create').disabled = false;
+  toast(`Parsed ${CAMPAIGN_CONTACTS.length} contacts`, 'ok');
+});
+
+$('camp-create').addEventListener('click', async () => {
+  const name = $('camp-name').value.trim();
+  if (!name) { toast('Campaign name required', 'err'); return; }
+  if (!CAMPAIGN_CONTACTS.length) { toast('Parse a CSV first', 'err'); return; }
+  const body = {
+    name,
+    contacts: CAMPAIGN_CONTACTS,
+    schedule_type: $('camp-schedule').value,
+    schedule_time: $('camp-time').value || '09:00',
+    call_delay_seconds: parseInt($('camp-delay').value, 10) || 3,
+    agent_profile_id: $('camp-agent-profile').value || null,
+  };
+  if ($('camp-custom-toggle').checked) {
+    body.system_prompt = $('camp-custom').value.trim() || null;
+  }
+  try {
+    await apiPost('/api/campaigns', body);
+    toast(`Campaign "${name}" created`, 'ok');
+    $('camp-name').value = '';
+    $('camp-file').value = '';
+    CAMPAIGN_CONTACTS = [];
+    $('camp-preview-wrap').classList.add('hidden');
+    $('camp-create').disabled = true;
+    loadCampaigns();
+  } catch (e) { toast(`Failed: ${e.message}`, 'err'); }
+});
+
+async function loadCampaigns() {
+  try {
+    const list = await api('/api/campaigns');
+    const body = $('camp-list-body');
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="8" class="text-muted" style="text-align:center;padding:24px;">No campaigns yet.</td></tr>';
+      return;
+    }
+    body.innerHTML = list.map(c => {
+      const contacts = (() => { try { return JSON.parse(c.contacts_json || '[]').length; } catch { return 0; } })();
+      const sched = c.schedule_type === 'once' ? 'once' : `${c.schedule_type} @ ${c.schedule_time || '09:00'}`;
+      const statusBadge = ({ active: 'badge-info', paused: 'badge-warn', completed: 'badge-ok' })[c.status] || 'badge-muted';
+      return `
+        <tr>
+          <td><strong>${escapeHtml(c.name)}</strong></td>
+          <td>${escapeHtml(sched)}</td>
+          <td><span class="badge ${statusBadge}">${escapeHtml(c.status)}</span></td>
+          <td>${contacts}</td>
+          <td>${c.total_dispatched || 0}</td>
+          <td>${c.total_failed || 0}</td>
+          <td class="text-sm text-muted">${c.last_run_at ? fmtDate(c.last_run_at) : '—'}</td>
+          <td class="row">
+            <button class="btn-sm btn-info" onclick="runCampaign('${c.id}','${escapeHtml(c.name)}')">▶️ Run</button>
+            <button class="btn-sm btn-secondary" onclick="toggleCampaignStatus('${c.id}','${c.status === 'active' ? 'paused' : 'active'}')">${c.status === 'active' ? '⏸' : '▶️'}</button>
+            <button class="btn-sm btn-danger" onclick="deleteCampaign('${c.id}','${escapeHtml(c.name)}')">🗑</button>
+          </td>
+        </tr>`;
+    }).join('');
+  } catch (e) {
+    $('camp-list-body').innerHTML = `<tr><td colspan="8" class="text-muted" style="text-align:center;padding:24px;">Could not load: ${escapeHtml(e.message)}</td></tr>`;
+  }
+}
+
+window.runCampaign = async function (id, name) {
+  if (!confirm(`Dispatch campaign "${name}" now?`)) return;
+  try { await apiPost(`/api/campaigns/${id}/run`); toast(`Dispatching ${name}…`, 'ok'); setTimeout(loadCampaigns, 2000); }
+  catch (e) { toast(`Failed: ${e.message}`, 'err'); }
+};
+window.toggleCampaignStatus = async function (id, newStatus) {
+  try { await apiPatch(`/api/campaigns/${id}/status`, { status: newStatus }); toast(`Set to ${newStatus}`, 'ok'); loadCampaigns(); }
+  catch (e) { toast(`Failed: ${e.message}`, 'err'); }
+};
+window.deleteCampaign = async function (id, name) {
+  if (!confirm(`Delete campaign "${name}"?`)) return;
+  try { await apiDel(`/api/campaigns/${id}`); toast('Deleted', 'ok'); loadCampaigns(); }
+  catch (e) { toast(`Failed: ${e.message}`, 'err'); }
+};
+
+// ═══════════════════════════════ PROMPT ═══════════════════════════════
+
+async function loadPrompt() {
+  try {
+    const r = await api('/api/prompt');
+    $('prompt-text').value = r.prompt || '';
+    $('prompt-count').textContent = ($('prompt-text').value || '').length;
+  } catch (e) { toast(`Prompt: ${e.message}`, 'err'); }
+}
+$('prompt-text').addEventListener('input', e => { $('prompt-count').textContent = e.target.value.length; });
+$('prompt-save').addEventListener('click', async () => {
+  try { await apiPost('/api/prompt', { prompt: $('prompt-text').value }); toast('Prompt saved', 'ok'); }
+  catch (e) { toast(`Save failed: ${e.message}`, 'err'); }
+});
+$('prompt-reset').addEventListener('click', async () => {
+  if (!confirm('Reset the system prompt to default?')) return;
+  try { const r = await apiDel('/api/prompt'); $('prompt-text').value = r.prompt; $('prompt-count').textContent = r.prompt.length; toast('Reset', 'ok'); }
+  catch (e) { toast(`Reset failed: ${e.message}`, 'err'); }
+});
+
+// ═══════════════════════════════ APPOINTMENTS ═══════════════════════════════
+
+async function loadAppointments() {
+  const date = $('appt-date').value;
+  try {
+    const rows = await api(`/api/appointments${date ? `?date=${date}` : ''}`);
+    const body = $('appt-body');
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="8" class="text-muted" style="text-align:center;padding:24px;">No appointments.</td></tr>';
+      return;
+    }
+    body.innerHTML = rows.map(a => `
+      <tr>
+        <td class="text-mono text-sm">${escapeHtml((a.id || '').slice(0, 8).toUpperCase())}</td>
+        <td>${escapeHtml(a.name)}</td>
+        <td class="text-mono">${escapeHtml(a.phone)}</td>
+        <td>${escapeHtml(a.date)}</td>
+        <td>${escapeHtml(a.time)}</td>
+        <td>${escapeHtml(a.service)}</td>
+        <td><span class="badge badge-${a.status === 'booked' ? 'ok' : 'muted'}">${escapeHtml(a.status)}</span></td>
+        <td>${a.status === 'booked' ? `<button class="btn-sm btn-danger" onclick="cancelAppointment('${a.id}')">Cancel</button>` : ''}</td>
+      </tr>`).join('');
+  } catch (e) { toast(`Appts: ${e.message}`, 'err'); }
+}
+$('appt-date').addEventListener('change', loadAppointments);
+$('appt-clear').addEventListener('click', () => { $('appt-date').value = ''; loadAppointments(); });
+window.cancelAppointment = async function (id) {
+  if (!confirm('Cancel this appointment?')) return;
+  try { await apiDel(`/api/appointments/${id}`); toast('Cancelled', 'ok'); loadAppointments(); }
+  catch (e) { toast(`Failed: ${e.message}`, 'err'); }
+};
+
+// ═══════════════════════════════ CALL LOGS ═══════════════════════════════
+
+let CALLS_PAGE = 1;
+const CALLS_LIMIT = 20;
+
+async function loadCalls(page = 1) {
+  CALLS_PAGE = page;
+  try {
+    const rows = await api(`/api/calls?page=${page}&limit=${CALLS_LIMIT}`);
+    const body = $('calls-body');
+    if (!rows.length) {
+      body.innerHTML = page === 1
+        ? '<tr><td colspan="8" class="text-muted" style="text-align:center;padding:24px;">No calls yet.</td></tr>'
+        : '<tr><td colspan="8" class="text-muted" style="text-align:center;padding:24px;">No more calls.</td></tr>';
+    } else {
+      body.innerHTML = rows.map(c => `
+        <tr>
+          <td class="text-sm text-muted">${fmtDate(c.timestamp)}</td>
+          <td class="text-mono">${escapeHtml(c.phone_number)}</td>
+          <td>${escapeHtml(c.lead_name || '')}</td>
+          <td><span class="badge badge-${outcomeClass(c.outcome)}">${escapeHtml(c.outcome || 'unknown')}</span></td>
+          <td>${fmtDur(c.duration_seconds)}</td>
+          <td class="text-sm text-muted">${escapeHtml(c.reason || '')}</td>
+          <td>${c.recording_url ? `<a href="${escapeHtml(c.recording_url)}" target="_blank">▶️ Play</a>` : ''}</td>
+          <td>
+            <input type="text" style="width:180px;" value="${escapeHtml(c.notes || '')}" data-call-id="${c.id}" placeholder="Add notes…">
+            <button class="btn-sm" onclick="saveNotes('${c.id}')">💾</button>
+          </td>
+        </tr>`).join('');
+    }
+    // Simple prev/next
+    const pag = $('calls-pagination');
+    pag.innerHTML = `
+      <button ${page <= 1 ? 'disabled' : ''} onclick="loadCalls(${page - 1})">◀ Prev</button>
+      <span class="text-sm text-muted">Page ${page}</span>
+      <button ${rows.length < CALLS_LIMIT ? 'disabled' : ''} onclick="loadCalls(${page + 1})">Next ▶</button>
+    `;
+  } catch (e) { toast(`Calls: ${e.message}`, 'err'); }
+}
+window.loadCalls = loadCalls;
+window.saveNotes = async function (callId) {
+  const inp = document.querySelector(`input[data-call-id="${callId}"]`);
+  if (!inp) return;
+  try { await apiPatch(`/api/calls/${callId}/notes`, { notes: inp.value }); toast('Notes saved', 'ok'); }
+  catch (e) { toast(`Failed: ${e.message}`, 'err'); }
+};
+
+// ═══════════════════════════════ CRM ═══════════════════════════════
+
+async function loadCRM() {
+  try {
+    const r = await api('/api/crm');
+    const contacts = r.data || [];
+    const body = $('crm-body');
+    if (!contacts.length) {
+      body.innerHTML = '<tr><td colspan="6" class="text-muted" style="text-align:center;padding:24px;">No contacts yet.</td></tr>';
+      return;
+    }
+    body.innerHTML = contacts.map(c => `
+      <tr class="clickable" onclick="loadContactDetail('${escapeHtml(c.phone_number)}')">
+        <td class="text-mono">${escapeHtml(c.phone_number)}</td>
+        <td>${escapeHtml(c.lead_name || '')}</td>
+        <td>${c.total_calls}</td>
+        <td>${c.booked}</td>
+        <td><span class="badge badge-${outcomeClass(c.last_outcome)}">${escapeHtml(c.last_outcome || 'unknown')}</span></td>
+        <td class="text-sm text-muted">${fmtDate(c.last_call)}</td>
+      </tr>`).join('');
+  } catch (e) { toast(`CRM: ${e.message}`, 'err'); }
+}
+window.loadContactDetail = async function (phone) {
+  try {
+    const r = await api(`/api/crm/calls?phone=${encodeURIComponent(phone)}`);
+    const rows = r.data || [];
+    $('crm-detail').innerHTML = `
+      <div class="contact-detail">
+        <h3>Call history — ${escapeHtml(phone)}</h3>
+        ${rows.length ? `
+          <div class="table-wrap mt-16">
+            <table>
+              <thead><tr><th>Time</th><th>Outcome</th><th>Duration</th><th>Reason</th><th>Notes</th></tr></thead>
+              <tbody>${rows.map(c => `
+                <tr>
+                  <td class="text-sm text-muted">${fmtDate(c.timestamp)}</td>
+                  <td><span class="badge badge-${outcomeClass(c.outcome)}">${escapeHtml(c.outcome || 'unknown')}</span></td>
+                  <td>${fmtDur(c.duration_seconds)}</td>
+                  <td class="text-sm">${escapeHtml(c.reason || '')}</td>
+                  <td class="text-sm">${escapeHtml(c.notes || '')}</td>
+                </tr>`).join('')}</tbody>
+            </table>
+          </div>` : '<div class="text-muted mt-16">No calls yet.</div>'}
+      </div>`;
+  } catch (e) { toast(`Detail: ${e.message}`, 'err'); }
+};
+
+// ═══════════════════════════════ SETTINGS ═══════════════════════════════
+
+const SETTING_GROUPS = {
+  livekit: ['LIVEKIT_URL', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET'],
+  gemini:  ['GOOGLE_API_KEY', 'GEMINI_MODEL', 'GEMINI_TTS_VOICE', 'USE_GEMINI_REALTIME'],
+  vobiz:   ['VOBIZ_SIP_DOMAIN', 'VOBIZ_USERNAME', 'VOBIZ_PASSWORD', 'VOBIZ_OUTBOUND_NUMBER', 'OUTBOUND_TRUNK_ID', 'DEFAULT_TRANSFER_NUMBER'],
+  twilio:  ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM_NUMBER'],
+  s3:      ['S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'S3_ENDPOINT_URL', 'S3_REGION', 'S3_BUCKET'],
+  calcom:  ['CALCOM_API_KEY', 'CALCOM_EVENT_TYPE_ID', 'CALCOM_TIMEZONE'],
+};
+
+const ALL_TOOLS = [
+  'check_availability', 'book_appointment', 'end_call', 'transfer_to_human',
+  'send_sms_confirmation', 'lookup_contact', 'remember_details',
+  'book_calcom', 'cancel_calcom',
+];
+
+async function loadSettings() {
+  try {
+    const s = await api('/api/settings');
+    Object.values(SETTING_GROUPS).flat().forEach(k => {
+      const inp = $(`s-${k}`);
+      if (!inp) return;
+      const entry = s[k];
+      if (!entry) return;
+      // Non-sensitive: fill with actual value.
+      // Sensitive: if configured show a placeholder so user knows it's set;
+      //            leave blank only when not configured (so they know to fill it in).
+      if (entry.value) {
+        inp.value = entry.value;
+      } else if (entry.configured) {
+        // Sensitive field — value masked server-side. Show placeholder.
+        inp.placeholder = '●●●●●● (saved — hidden for security)';
+      }
+    });
+    // Configured badges
+    const has = k => s[k] && s[k].configured;
+    ['livekit','gemini','vobiz','twilio','s3','calcom'].forEach(g => {
+      const anyConfigured = SETTING_GROUPS[g].some(has);
+      const chip = $(`cfg-${g}`);
+      if (chip) chip.classList.toggle('hidden', !anyConfigured);
+    });
+
+    // Tool toggles
+    let enabled = [];
+    try { enabled = JSON.parse((s.ENABLED_TOOLS && s.ENABLED_TOOLS.value) || '[]'); }
+    catch { enabled = []; }
+    const wrap = $('tool-toggles');
+    wrap.innerHTML = ALL_TOOLS.map(t => `
+      <label class="checkbox-row">
+        <input type="checkbox" data-tool="${t}" ${enabled.length === 0 || enabled.includes(t) ? 'checked' : ''}>
+        <span class="text-mono text-sm">${escapeHtml(t)}</span>
+      </label>`).join('');
+  } catch (e) { toast(`Settings: ${e.message}`, 'err'); }
+}
+
+async function saveGroup(group) {
+  const keys = SETTING_GROUPS[group] || [];
+  const payload = {};
+  keys.forEach(k => {
+    const inp = $(`s-${k}`);
+    if (inp && inp.value !== '') payload[k] = inp.value;
+  });
+  try { await apiPost('/api/settings', { settings: payload }); toast(`${group} saved`, 'ok'); loadSettings(); loadLiveConfig(); }
+  catch (e) { toast(`Save failed: ${e.message}`, 'err'); }
+}
+
+$('btn-reload-settings').addEventListener('click', () => { loadSettings(); toast('Settings reloaded from Supabase', 'ok'); });
+
+document.querySelectorAll('button[data-group]').forEach(btn => {
+  btn.addEventListener('click', () => saveGroup(btn.dataset.group));
+});
+document.querySelectorAll('.pw-eye').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const inp = $(btn.dataset.target);
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+  });
+});
+
+$('btn-create-trunk').addEventListener('click', async () => {
+  if (!confirm('Create the SIP outbound trunk in LiveKit? Uses Vobiz credentials from Settings.')) return;
+  try {
+    const r = await apiPost('/api/setup/trunk');
+    toast(`Trunk created: ${r.trunk_id}`, 'ok');
+    $('s-OUTBOUND_TRUNK_ID').value = r.trunk_id;
+    loadLiveConfig();
+  } catch (e) { toast(`Failed: ${e.message}`, 'err'); }
+});
+
+$('btn-verify-trunk').addEventListener('click', async () => {
+  const wrap = $('verify-result');
+  wrap.innerHTML = '<div class="text-muted">Running end-to-end checks…</div>';
+  try {
+    const r = await api('/api/setup/verify');
+    const rows = r.checks.map(c => `
+      <tr>
+        <td>${c.status === 'ok'
+              ? '<span class="badge badge-ok">✓ OK</span>'
+              : '<span class="badge badge-danger">✗ FAIL</span>'}</td>
+        <td>${escapeHtml(c.name)}</td>
+        <td class="text-mono text-sm">${escapeHtml(c.detail || '')}</td>
+      </tr>`).join('');
+    const trunk = r.trunk ? `
+      <h3 class="mt-16">LiveKit trunk state</h3>
+      <table>
+        <tr><td>ID</td><td class="text-mono">${escapeHtml(r.trunk.id)}</td></tr>
+        <tr><td>Name</td><td>${escapeHtml(r.trunk.name)}</td></tr>
+        <tr><td>SIP address</td><td class="text-mono">${escapeHtml(r.trunk.address)}</td></tr>
+        <tr><td>Auth username</td><td class="text-mono">${escapeHtml(r.trunk.auth_username)}</td></tr>
+        <tr><td>Numbers</td><td class="text-mono">${escapeHtml((r.trunk.numbers || []).join(', '))}</td></tr>
+      </table>` : '';
+    const mismatches = (r.mismatches && r.mismatches.length)
+      ? `<div class="mt-16"><h3>⚠ Mismatches</h3><ul style="padding-left:20px;color:var(--warn);">
+          ${r.mismatches.map(m => `<li>${escapeHtml(m)}</li>`).join('')}</ul></div>` : '';
+    const nextSteps = (r.next_steps || []).map(s => `<li>${escapeHtml(s)}</li>`).join('');
+    const banner = r.overall === 'ok' && !r.mismatches.length
+      ? '<div class="chip ok" style="margin-bottom:16px;">✓ Everything looks good — you can dispatch a call.</div>'
+      : '<div class="chip warn" style="margin-bottom:16px;">⚠ Fix the items below before dispatching.</div>';
+    wrap.innerHTML = `
+      ${banner}
+      <div class="table-wrap"><table>
+        <thead><tr><th>Status</th><th>Check</th><th>Value</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+      ${trunk}
+      ${mismatches}
+      ${nextSteps ? `<div class="mt-16"><h3>Next steps</h3><ol style="padding-left:20px;color:var(--text2);">${nextSteps}</ol></div>` : ''}
+    `;
+  } catch (e) {
+    wrap.innerHTML = `<div class="chip warn">Verify failed: ${escapeHtml(e.message)}</div>`;
+  }
+});
+
+$('btn-sync-trunk').addEventListener('click', async () => {
+  if (!confirm('Push the Vobiz SIP domain, username, password, and number in your Settings\ninto the existing LiveKit trunk record?\n\nUse this if the trunk was created with wrong or stale credentials.')) return;
+  try {
+    const r = await apiPost('/api/setup/sync-trunk-auth');
+    toast(`Trunk ${r.trunk_id} auth synced with Vobiz`, 'ok');
+    // Re-run verify so the user sees the updated state immediately.
+    $('btn-verify-trunk').click();
+  } catch (e) { toast(`Sync failed: ${e.message}`, 'err'); }
+});
+
+$('btn-save-tools').addEventListener('click', async () => {
+  const checked = Array.from(document.querySelectorAll('#tool-toggles input:checked')).map(i => i.dataset.tool);
+  const allChecked = checked.length === ALL_TOOLS.length;
+  // Empty array = all enabled (server-side semantic)
+  const payload = { ENABLED_TOOLS: allChecked ? '[]' : JSON.stringify(checked) };
+  try { await apiPost('/api/settings', { settings: payload }); toast('Tool toggles saved', 'ok'); }
+  catch (e) { toast(`Failed: ${e.message}`, 'err'); }
+});
+
+// ═══════════════════════════════ LOGS ═══════════════════════════════
+
+let LOGS_TIMER = null;
+let LOGS_PAUSED = false;
+
+async function loadLogs() {
+  const level = $('log-level').value;
+  const source = $('log-source').value;
+  const qs = new URLSearchParams({ limit: '200' });
+  if (level) qs.set('level', level);
+  if (source) qs.set('source', source);
+  try {
+    const rows = await api(`/api/logs?${qs}`);
+    const body = $('log-body');
+    if (!rows.length) { body.innerHTML = '<div class="log-row text-muted">No logs yet.</div>'; return; }
+    body.innerHTML = rows.map(r => `
+      <div class="log-row">
+        <span class="ts">${fmtDate(r.timestamp)}</span>
+        <span class="lvl ${escapeHtml(r.level)}">${escapeHtml(r.level)}</span>
+        <span class="src">[${escapeHtml(r.source)}]</span>
+        <span>${escapeHtml(r.message)}</span>
+        ${r.detail ? `<div class="text-muted" style="margin-left:16px;">${escapeHtml(r.detail)}</div>` : ''}
+      </div>`).join('');
+  } catch (e) {
+    $('log-body').innerHTML = `<div class="log-row" style="color:var(--danger);">Failed: ${escapeHtml(e.message)}</div>`;
+  }
+}
+function scheduleLogsRefresh() {
+  clearInterval(LOGS_TIMER);
+  LOGS_TIMER = setInterval(() => { if (!LOGS_PAUSED) loadLogs(); }, 5000);
+}
+$('log-level').addEventListener('change', loadLogs);
+$('log-source').addEventListener('change', loadLogs);
+$('log-pause').addEventListener('click', () => {
+  LOGS_PAUSED = !LOGS_PAUSED;
+  $('log-pause').textContent = LOGS_PAUSED ? '▶️ Resume' : '⏸ Pause';
+});
+$('log-clear').addEventListener('click', async () => {
+  if (!confirm('Clear all logs?')) return;
+  try { await apiDel('/api/logs'); toast('Cleared', 'ok'); loadLogs(); }
+  catch (e) { toast(`Failed: ${e.message}`, 'err'); }
+});
+
+// ═══════════════════════════════ INIT ═══════════════════════════════
+
+function init() {
+  loadStats();
+  loadLiveConfig();
+  loadAgentProfiles();
+  setInterval(loadStats, 10000);
+  scheduleLogsRefresh();
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+
+</body>
+</html>

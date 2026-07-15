@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { roomService, sipClient } from '@/lib/server-utils';
+import { agentDispatchClient, AGENT_NAME } from '@/lib/server-utils';
 
 export async function POST(request: Request) {
     try {
@@ -10,44 +10,29 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: "List of phone numbers is required" }, { status: 400 });
         }
 
-        const trunkId = process.env.VOBIZ_SIP_TRUNK_ID;
-        if (!trunkId) {
-            return NextResponse.json({ error: "SIP Trunk not configured" }, { status: 500 });
-        }
-
         const results = [];
 
-        // Process casually to avoid rate limits (simple queue)
-        // In a real production environment, push these to a Redis queue like BullMQ
+        // Simple sequential queue. For large campaigns, move this to a real
+        // job queue (BullMQ/Redis) or use the FastAPI campaign scheduler.
         for (const phoneNumber of numbers) {
             try {
                 const roomName = `call-${phoneNumber.replace(/\+/g, '')}-${Math.floor(Math.random() * 10000)}`;
-                const particpantIdentity = `sip_${phoneNumber}`;
 
+                // Worker dials the SIP number itself; we only dispatch the agent
+                // with metadata. Blank system_prompt -> Hindi Skyline persona.
                 const metadata = JSON.stringify({
                     phone_number: phoneNumber,
-                    user_prompt: prompt || ""
+                    lead_name: "there",
+                    ...(prompt ? { system_prompt: prompt } : {}),
                 });
 
-                await roomService.createRoom({
-                    name: roomName,
-                    metadata: metadata,
-                    emptyTimeout: 60 * 5,
+                const dispatch = await agentDispatchClient.createDispatch(roomName, AGENT_NAME, {
+                    metadata,
                 });
 
-                const info = await sipClient.createSipParticipant(
-                    trunkId,
-                    phoneNumber,
-                    roomName,
-                    {
-                        participantIdentity: particpantIdentity,
-                        participantName: "Customer",
-                    }
-                );
+                results.push({ phoneNumber, status: 'dispatched', id: dispatch.id });
 
-                results.push({ phoneNumber, status: 'dispatched', id: info.sipCallId });
-
-                // Artificial delay to prevent API flooding (200ms)
+                // Small delay to avoid flooding the API.
                 await new Promise(r => setTimeout(r, 200));
 
             } catch (e: any) {
@@ -59,7 +44,7 @@ export async function POST(request: Request) {
         return NextResponse.json({
             success: true,
             message: `Processed ${numbers.length} numbers`,
-            results
+            results,
         });
 
     } catch (error: any) {
